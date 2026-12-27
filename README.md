@@ -4,6 +4,9 @@ Performance comparison of storage and querying for smart city IoT sensor streams
 
 ## Repository Structure
 - `benchmarks/run_sqlite_baseline.py`: SQLite relational baseline benchmark (100,000 rows, batch size 5,000)
+- `benchmarks/run_mongodb_timeseries.py`: MongoDB Atlas M0 time-series benchmark script (100,000 rows)
+- `benchmarks/plot_results.py`: Visualization script generating throughput and latency charts from CSV results
+- `results/benchmark_summary.csv`: Aggregated benchmark metrics for SQLite and MongoDB Time-Series
 - `data/`: Synthetic data generation scripts / samples
 - `figures/`: Exported benchmark charts
 - `requirements.txt`: Python dependencies
@@ -16,3 +19,16 @@ Performance comparison of storage and querying for smart city IoT sensor streams
 2. Run SQLite baseline:
    ```powershell
    & "C:\Users\leeSW\AppData\Local\Python\pythoncore-3.14-64\python.exe" benchmarks/run_sqlite_baseline.py
+   
+## Benchmark Results (100,000 Rows)
+
+- Environment: SQLite local baseline vs. MongoDB Atlas M0 Time-Series (`Cluster0`, network/TLS overhead included)
+
+| DBMS | Rows | Writes / sec | Avg Query Latency (ms) | P95 Query Latency (ms) |
+| :--- | ---: | ---: | ---: | ---: |
+| SQLite (Baseline) | 100,000 | 400,771.7 | 11.601 | 11.955 |
+| MongoDB Time-Series | 100,000 | 1,165.8 | 41.564 | 59.952 |
+
+### Visualizations
+- ![Write Throughput](figures/write_throughput.png)
+- ![Query Latency](figures/query_latency.png)
