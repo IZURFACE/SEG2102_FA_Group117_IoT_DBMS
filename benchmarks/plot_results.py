@@ -37,6 +37,8 @@ def main():
             fontsize=9,
             fontweight="bold",
         )
+    ax.set_ylim(top=max(writes) * 1.8) #Resize the top margin
+    ax.margins(y=0.15)
     plt.tight_layout()
     plt.savefig(OUT_DIR / "write_throughput.png") #Save write throughput graph
     plt.close()
@@ -63,6 +65,7 @@ def main():
                 va="bottom",
                 fontsize=8.5,
             )
+    ax.set_ylim(top=max(p95_ms) * 1.18) #Resize the top margin
     plt.tight_layout()
     plt.savefig(OUT_DIR / "query_latency.png") #Save query delay (Avg/P95) graph
     plt.close()
