@@ -1,32 +1,46 @@
+"""
+Generate publication-ready benchmark figures from recorded summary metrics.
+
+Reads `results/benchmark_summary.csv` and exports two 300 DPI PNG charts:
+1. `figures/write_throughput.png` — log-scale write throughput comparison.
+2. `figures/query_latency.png` — grouped bar chart of average vs. P95 latency.
+"""
+
 from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
+# Input summary CSV and output directory for generated figures
 CSV_PATH = Path("results/benchmark_summary.csv")
 OUT_DIR = Path("figures")
 
 
 def main():
-    OUT_DIR.mkdir(parents=True, exist_ok=True) #If the figures folder does not exist, create it
+    # Ensure the target figures directory exists before saving charts
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
     df = pd.read_csv(CSV_PATH)
 
+    # Extract benchmark labels and numeric metrics for plotting
     labels = df["db"].tolist()
     writes = df["writes_per_sec"].astype(float).tolist()
     avg_ms = df["avg_query_ms"].astype(float).tolist()
     p95_ms = df["p95_query_ms"].astype(float).tolist()
 
+    # Apply consistent visual styling across both figures
     plt.rcParams["figure.dpi"] = 300
     plt.rcParams["axes.grid"] = True
     plt.rcParams["grid.alpha"] = 0.25
 
-    #Write throughput chart (log scale due to local vs cloud gap)
+    # 1. Write throughput chart (log scale due to large gap between recorded runs)
     fig, ax = plt.subplots(figsize=(7, 4.5))
     bars = ax.bar(labels, writes, color=["#2b6cb0", "#2f855a"], width=0.5)
     ax.set_yscale("log")
     ax.set_ylabel("Writes / sec (log scale)")
     ax.set_title("Write Throughput: SQLite vs. MongoDB Time-Series (100k rows)")
+
+    # Annotate each bar with its exact throughput value
     for bar, val in zip(bars, writes):
         ax.text(
             bar.get_x() + bar.get_width() / 2,
@@ -37,13 +51,15 @@ def main():
             fontsize=9,
             fontweight="bold",
         )
-    ax.set_ylim(top=max(writes) * 1.8) #Resize the top margin
+
+    # Expand vertical headroom so top data labels do not clip
+    ax.set_ylim(top=max(writes) * 1.8)
     ax.margins(y=0.15)
     plt.tight_layout()
-    plt.savefig(OUT_DIR / "write_throughput.png") #Save write throughput graph
+    plt.savefig(OUT_DIR / "write_throughput.png")
     plt.close()
 
-    #Query latency comparison (Avg vs P95)
+    # 2. Query latency comparison (grouped Avg vs. P95 bars)
     x = np.arange(len(labels))
     width = 0.34
     fig, ax = plt.subplots(figsize=(7, 4.5))
@@ -54,6 +70,8 @@ def main():
     ax.set_ylabel("Latency (ms)")
     ax.set_title("Aggregation Query Latency: Avg vs. P95")
     ax.legend()
+
+    # Label both metric series above each bar
     for bars_grp in (b1, b2):
         for bar in bars_grp:
             val = bar.get_height()
@@ -65,9 +83,11 @@ def main():
                 va="bottom",
                 fontsize=8.5,
             )
-    ax.set_ylim(top=max(p95_ms) * 1.18) #Resize the top margin
+
+    # Reserve headroom above the tallest P95 bar
+    ax.set_ylim(top=max(p95_ms) * 1.18)
     plt.tight_layout()
-    plt.savefig(OUT_DIR / "query_latency.png") #Save query delay (Avg/P95) graph
+    plt.savefig(OUT_DIR / "query_latency.png")
     plt.close()
 
     print("Saved:", OUT_DIR / "write_throughput.png", "and", OUT_DIR / "query_latency.png")

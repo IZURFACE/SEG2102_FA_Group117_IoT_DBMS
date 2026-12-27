@@ -32,3 +32,8 @@ Performance comparison of storage and querying for smart city IoT sensor streams
 ### Visualizations
 - ![Write Throughput](figures/write_throughput.png)
 - ![Query Latency](figures/query_latency.png)
+
+## Summary of Results & Limitations
+Based on the recorded outputs in this repository, SQLite achieved approximately 343.8x higher write throughput than MongoDB time-series, while MongoDB's average and P95 query latencies were approximately 3.58x and 5.01x higher, respectively.
+
+> **Note:** These figures are indicative only. Because the two benchmarks differ in query logic, data generation seeding, P95 calculation method, and deployment configuration (and the MongoDB script embeds fixed SQLite baseline constants), they should not be treated as a controlled comparison of intrinsic database performance.

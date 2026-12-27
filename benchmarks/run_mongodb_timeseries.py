@@ -1,3 +1,20 @@
+"""
+MongoDB time-series benchmark for smart-city waste-bin IoT data (SEG2102).
+
+This script:
+1. Connects to MongoDB (via MONGODB_URI, defaulting to localhost for local runs).
+2. Recreates the `sensor_logs_ts` time-series collection with `ts` as timeField
+   and `meta` as metaField.
+3. Generates and inserts 100,000 synthetic sensor documents in batches of 5,000.
+4. Executes an aggregation pipeline 50 times (zone Z1, alerts only) and logs
+   mean and P95 query latency.
+5. Writes a combined summary CSV alongside embedded SQLite baseline figures.
+
+Note: The script uses a seeded RNG (42), NumPy's percentile calculation, a
+different filter predicate than the SQLite baseline, and hard-coded SQLite
+reference constants rather than running both engines in one aligned pass.
+"""
+
 import os
 import random
 import time
@@ -8,6 +25,7 @@ import numpy as np
 import pandas as pd
 from pymongo import MongoClient
 
+# Connection and benchmark configuration
 MONGO_URI = os.getenv("MONGODB_URI", "mongodb://localhost:27017")
 DB_NAME = "seg2102_iot"
 COLLECTION_NAME = "sensor_logs_ts"
@@ -15,6 +33,8 @@ N_ROWS = 100_000
 BATCH_SIZE = 5_000
 RESULTS_CSV = Path("results/benchmark_summary.csv")
 
+# Fixed SQLite reference constants embedded for CSV summary generation;
+# not dynamically measured during this MongoDB run.
 SQLITE_BASELINE = {
     "db": "SQLite (Baseline)",
     "rows": N_ROWS,
@@ -25,10 +45,13 @@ SQLITE_BASELINE = {
 
 
 def generate_docs(n: int):
+    """Generate `n` synthetic IoT sensor documents using a fixed RNG seed."""
     start = datetime.now(timezone.utc) - timedelta(days=7)
     zones = ["Z1", "Z2", "Z3", "Z4"]
+    # Seeded generator for reproducible synthetic readings across runs
     rng = random.Random(42)
     docs = []
+
     for i in range(n):
         fill_level = round(rng.uniform(5.0, 98.0), 2)
         docs.append(
@@ -47,24 +70,31 @@ def generate_docs(n: int):
 
 
 def save_summary(mongo_row: dict):
+    """Update the summary CSV while preserving existing rows and SQLite baseline."""
     RESULTS_CSV.parent.mkdir(parents=True, exist_ok=True)
     rows = [SQLITE_BASELINE, mongo_row]
+
     if RESULTS_CSV.exists():
         existing = pd.read_csv(RESULTS_CSV)
+        # Replace any prior entry for this MongoDB label to avoid duplicates
         existing = existing[existing["db"] != mongo_row["db"]]
         rows = existing.to_dict("records") + [mongo_row]
         if "SQLite (Baseline)" not in existing["db"].values:
             rows.insert(0, SQLITE_BASELINE)
+
     pd.DataFrame(rows).to_csv(RESULTS_CSV, index=False)
 
 
 def main():
+    # Connect with a short server-selection timeout for faster failure feedback
     client = MongoClient(MONGO_URI, serverSelectionTimeoutMS=5000)
     db = client[DB_NAME]
 
+    # Reset collection so each benchmark starts from a clean state
     if COLLECTION_NAME in db.list_collection_names():
         db.drop_collection(COLLECTION_NAME)
 
+    # Create a native MongoDB time-series collection partitioned by seconds
     db.create_collection(
         COLLECTION_NAME,
         timeseries={
@@ -75,6 +105,7 @@ def main():
     )
     col = db[COLLECTION_NAME]
 
+    # Generate documents ahead of time, then measure unordered batch inserts
     docs = generate_docs(N_ROWS)
     t0 = time.perf_counter()
     for i in range(0, len(docs), BATCH_SIZE):
@@ -82,6 +113,7 @@ def main():
     write_sec = time.perf_counter() - t0
     writes_per_sec = N_ROWS / write_sec
 
+    # Aggregation filters zone Z1 alerts only and computes mean fill + count
     pipeline = [
         {"$match": {"meta.zone_id": "Z1", "alert_triggered": 1}},
         {
@@ -93,6 +125,7 @@ def main():
         },
     ]
 
+    # Repeat the aggregation 50 times and record per-query latency in ms
     latencies_ms = []
     for _ in range(50):
         q0 = time.perf_counter()
