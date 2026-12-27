@@ -1,0 +1,3 @@
+db,rows,writes_per_sec,avg_query_ms,p95_query_ms
+SQLite (Baseline),100000,400771.7,11.601,11.955
+MongoDB Time-Series,100000,1165.8,41.564,59.952
